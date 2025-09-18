@@ -1,34 +1,39 @@
 // src/modules/auth/auth.controller.ts
 import { Request, Response } from 'express';
-import prisma from '../../db/db.js';
+import prisma, { Transactor } from '../../db/db.js';
 import { AuthDAO } from './auth.dao.js';
 import { registerSchema, loginSchema, changePasswordSchema, updateProfileSchema } from './auth.dtos.js';
 import { AuthUtils } from '../../utils/auth.js';
 import { ResponseHandler } from '../../utils/responseHandler.js';
 import { ErrorHandler, ConflictError, UnauthorizedError, NotFoundError } from '../../utils/ErrorHandler.js';
+import { CategoryDAO } from '../Categories/category.dao.js';
 
 export class AuthController {
-    private dao: AuthDAO;
-
-    constructor() {
-        this.dao = new AuthDAO(prisma);
-    }
+    constructor(
+        private readonly authDao: AuthDAO = new AuthDAO(prisma),
+        private readonly categoryDao: CategoryDAO = new CategoryDAO(prisma),
+        private readonly transactor: Transactor = new Transactor(prisma)
+    ) {}
 
     async register(req: Request, res: Response) {
         try {
             const userData = registerSchema.parse(req.body);
-            
-            const existingUser = await this.dao.findUserByEmail(userData.email);
+
+            const existingUser = await this.authDao.findUserByEmail(userData.email);
             if (existingUser) {
                 throw new ConflictError('El usuario ya existe con este email');
             }
 
             const hashedPassword = await AuthUtils.hashPassword(userData.password);
-            
-            const newUser = await this.dao.createUser({
-                ...userData,
-                password: hashedPassword,
-            });
+
+            const newUser = await this.transactor.run(
+                async () => {
+                    await this.categoryDao.create({ name: 'test' });
+                    return await this.authDao.createUser({ ...userData, password: hashedPassword });
+                },
+                this.authDao,
+                this.categoryDao
+            );
 
             const token = AuthUtils.generateToken({
                 userId: newUser.id,
@@ -45,9 +50,9 @@ export class AuthController {
     async login(req: Request, res: Response) {
         try {
             const { email, password } = loginSchema.parse(req.body);
-            
+
             // Buscar usuario
-            const user = await this.dao.findUserByEmail(email);
+            const user = await this.authDao.findUserByEmail(email);
             if (!user) {
                 throw new UnauthorizedError('Credenciales inválidas');
             }
@@ -84,8 +89,8 @@ export class AuthController {
     async getProfile(req: Request, res: Response) {
         try {
             const userId = req.user!.userId;
-            
-            const user = await this.dao.findUserById(userId);
+
+            const user = await this.authDao.findUserById(userId);
             if (!user) {
                 throw new NotFoundError('Usuario no encontrado');
             }
@@ -100,8 +105,8 @@ export class AuthController {
         try {
             const userId = req.user!.userId;
             const updateData = updateProfileSchema.parse(req.body);
-            
-            const updatedUser = await this.dao.updateUser(userId, updateData);
+
+            const updatedUser = await this.authDao.updateUser(userId, updateData);
 
             return ResponseHandler.success(res, updatedUser, 'Perfil actualizado exitosamente', 200);
         } catch (error) {
@@ -113,9 +118,9 @@ export class AuthController {
         try {
             const userId = req.user!.userId;
             const { currentPassword, newPassword } = changePasswordSchema.parse(req.body);
-            
+
             // Obtener usuario con contraseña
-            const user = await this.dao.findUserByEmail(req.user!.email);
+            const user = await this.authDao.findUserByEmail(req.user!.email);
             if (!user) {
                 throw new NotFoundError('Usuario no encontrado');
             }
@@ -128,9 +133,9 @@ export class AuthController {
 
             // Hashear nueva contraseña
             const hashedNewPassword = await AuthUtils.hashPassword(newPassword);
-            
+
             // Actualizar contraseña
-            await this.dao.updatePassword(userId, hashedNewPassword);
+            await this.authDao.updatePassword(userId, hashedNewPassword);
 
             return ResponseHandler.success(res, null, 'Contraseña cambiada exitosamente', 200);
         } catch (error) {

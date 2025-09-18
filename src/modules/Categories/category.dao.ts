@@ -1,22 +1,23 @@
-import prisma from '../../db/db.js';
 import { Category } from '@prisma/client';
 import { CreateCategoryDto, UpdateCategoryDto } from './category.dtos.js';
+import { BaseDAO } from '../Common/base.dao.js';
 
-export class CategoryDAO {
+export class CategoryDAO extends BaseDAO {
+
     async getAll(): Promise<Category[] | null> {
-        const categories = await prisma.category.findMany();
+        const categories = await this.prisma.category.findMany();
         return categories;
     }
 
     async getOne(id: number): Promise<Category | null> {
-        const category = await prisma.category.findUnique({
+        const category = await this.prisma.category.findUnique({
             where: { id_category: id },
         });
         return category;
     }
 
     async create(category: CreateCategoryDto): Promise<Category | null> {
-        const newCategory = await prisma.category.create({
+        const newCategory = await this.prisma.category.create({
             data: {
                 name: category.name,
                 description: category.description,
@@ -26,7 +27,7 @@ export class CategoryDAO {
     }
 
     async update(id: number, updatedCategory: UpdateCategoryDto): Promise<Category | null> {
-        const result = await prisma.category.update({
+        const result = await this.prisma.category.update({
             where: { id_category: id },
             data: {
                 name: updatedCategory.name,
@@ -37,7 +38,7 @@ export class CategoryDAO {
     }
 
     async delete(id: number): Promise<Category> {
-        const result = await prisma.category.delete({
+        const result = await this.prisma.category.delete({
             where: { id_category: id },
         });
         return result;
