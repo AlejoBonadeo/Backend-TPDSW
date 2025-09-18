@@ -3,13 +3,10 @@ import { CategoryDAO } from './category.dao.js';
 import { categoryZodSchema, idParamsSchema, updateCategoryZodSchema } from './category.dtos.js';
 import { ResponseHandler } from '../../utils/responseHandler.js';
 import { ErrorHandler, NotFoundError } from '../../utils/ErrorHandler.js';
+import prisma from '../../db/db.js';
 
 export class CategoryController {
-    private dao: CategoryDAO;
-
-    constructor() {
-        this.dao = new CategoryDAO();
-    }
+    constructor(private readonly dao: CategoryDAO = new CategoryDAO(prisma)) {}
 
     async getAll(req: Request, res: Response) {
         try {

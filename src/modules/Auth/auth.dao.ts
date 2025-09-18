@@ -1,10 +1,8 @@
-import { PrismaClient, User } from '@prisma/client';
+import { User } from '@prisma/client';
 import { RegisterDto, UpdateProfileDto } from './auth.dtos.js';
+import { BaseDAO } from '../Common/base.dao.js';
 
-export class AuthDAO {
-    constructor(
-        private readonly prisma: PrismaClient
-    ) {}
+export class AuthDAO extends BaseDAO{
 
     async findUserByEmail(email: string): Promise<User | null> {
         return await this.prisma.user.findUnique({
